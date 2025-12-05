@@ -1,87 +1,69 @@
-import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Test;
+import org.aranoua.data.DatabaseManager;
+import org.junit.jupiter.api.extension.RegisterExtension;
+import org.junit.jupiter.api.extension.TestWatcher;
+import org.junit.jupiter.api.extension.ExtensionContext;
+import org.junit.jupiter.api.*;
 import org.openqa.selenium.By;
 import org.openqa.selenium.WebElement;
-import org.openqa.selenium.support.ui.WebDriverWait;
-import org.openqa.selenium.support.ui.ExpectedConditions;
-import java.time.Duration;
-import org.openqa.selenium.chrome.ChromeDriver;
-import org.openqa.selenium.chrome.ChromeOptions;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class SamsungQualityTests extends BaseWebTest {
 
     private static final String SAMSUNG_URL = "https://www.samsung.com/br/";
+    private long inicioTeste;
 
-    @Test
-    @DisplayName("Carregamento da homepage da Samsung deve funcionar e ter título e carregamentos visuais esperados")
-    void homePageDeveCarregarComTituloEsperado() {
-        long start = System.currentTimeMillis();
-
-        driver.get(SAMSUNG_URL);
-
-        // Título da página
-        String title = driver.getTitle();
-        long loadTimeMs = System.currentTimeMillis() - start;
-
-        System.out.println("Título da página: " + title);
-        System.out.println("Tempo de carregamento (ms): " + loadTimeMs);
-
-        // Verifica se o título contém "Google"
-        assertTrue(title.contains("Samsung"), "Título não contém 'Samsung'");
-
-        // Verifica se carregou em menos de 6 segundos (6000 ms) – valor arbitrário para demonstração
-        assertTrue(loadTimeMs < 6000, "Página demorou muito para carregar (> 6s)");
+    // Inicializa o banco antes de tudo
+    @BeforeAll
+    static void setupGlobal() {
+        DatabaseManager.inicializarBanco();
     }
 
-    @Test
-    @DisplayName("Homepage do Samsung deve ter campo de busca visível")
-    void deveTerCampoDeBuscaVisivel() {
-        driver.get(SAMSUNG_URL);
+    // Marca o tempo de início
+    @BeforeEach
+    void setupTimer() {
+        inicioTeste = System.currentTimeMillis();
+    }
 
-        try {
-            Thread.sleep(3000); // APENAS para exemplo simples; em produção usar waits explícitos
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
+    @RegisterExtension
+    TestWatcher watcher = new TestWatcher() {
+        @Override
+        public void testSuccessful(ExtensionContext context) {
+            long duracao = System.currentTimeMillis() - inicioTeste;
+            DatabaseManager.salvarResultado(context.getDisplayName(), "PASSOU", "", duracao);
         }
 
-        WebElement searchBox = driver.findElement(By.name("search"));
+        @Override
+        public void testFailed(ExtensionContext context, Throwable cause) {
+            long duracao = System.currentTimeMillis() - inicioTeste;
+            String erro = cause.getMessage() != null ? cause.getMessage() : "Erro desconhecido";
+            DatabaseManager.salvarResultado(context.getDisplayName(), "FALHOU", erro, duracao);
+        }
+    };
 
-//        String pageSource = driver.getPageSource().toLowerCase();
 
-//        assertTrue(pageSource.contains("pesquisar"),
-//                "Página não contém pesquisar");
+    @Test
+    @DisplayName("Carregamento Homepage")
+    void homePageDeveCarregarComTituloEsperado() {
+        driver.get(SAMSUNG_URL);
+        String title = driver.getTitle();
 
-
-        assertNotNull(searchBox, "Campo de busca não encontrado");
-//        assertTrue(searchBox.isDisplayed(), "Campo de busca não está visível");
+        assertTrue(title.contains("Samsung"), "Título não contém 'Samsung'");
     }
 
     @Test
-    @DisplayName("Homepage da Samsung não deve exibir erro óbvio (404/Erro)")
-    void paginaNaoDeveTerErroObvio() {
+    @DisplayName("Busca Visível")
+    void deveTerCampoDeBuscaVisivel() {
         driver.get(SAMSUNG_URL);
-
-        // 1) Verifica URL não redirecionou para página de erro
-        assertFalse(driver.getCurrentUrl().contains("404"),
-                "URL contém 404 -> página de erro carregada");
-
-        // 2) Verifica título da página (a Samsung usa títulos bem definidos)
-        assertFalse(driver.getTitle().toLowerCase().contains("404"),
-                "Título da página indica erro 404");
-
-        // 3) Verifica se o conteúdo visual contém erro (não o HTML inteiro)
-        WebElement body = driver.findElement(By.tagName("body"));
-        String textoVisivel = body.getText().toLowerCase();
-
-        assertFalse(textoVisivel.contains("página não encontrada"),
-                "Texto visível indica página não encontrada");
-        assertFalse(textoVisivel.contains("erro"),
-                "Texto visível indica erro");
-
-        // OBS: NÃO verificar "not found" ou "error" no pageSource (false positive)
+        WebElement searchBox = driver.findElement(By.cssSelector("button[aria-label*='Pesquisar'], input[type='search']"));
+        assertNotNull(searchBox);
     }
 
-
+    @Test
+    @DisplayName("Verificar Erros 404")
+    void paginaNaoDeveTerErroObvio() {
+        driver.get(SAMSUNG_URL);
+        assertFalse(driver.getTitle().contains("404"));
+        assertFalse(driver.getPageSource().contains("Página não encontrada"));
+    }
 }

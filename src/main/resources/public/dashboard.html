@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <title>Monitoramento Samsung - QA</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body { background-color: #000; color: #fff; font-family: sans-serif; padding: 20px; }
+        .container { max-width: 1000px; margin: auto; }
+        h1 { border-bottom: 2px solid #1428a0; padding-bottom: 10px; }
+        .card { background: #1a1a1a; padding: 20px; margin-bottom: 20px; border-radius: 8px; }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { text-align: left; padding: 12px; border-bottom: 1px solid #333; }
+        .PASSOU { color: #00ff88; font-weight: bold; }
+        .FALHOU { color: #ff3333; font-weight: bold; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h1>📊 Samsung Quality Monitor</h1>
+
+    <div class="card">
+        <canvas id="chartTempo"></canvas>
+    </div>
+
+    <div class="card">
+        <h3>Histórico de Execuções</h3>
+        <table id="tabela">
+            <thead><tr><th>Teste</th><th>Status</th><th>Tempo (ms)</th><th>Data</th></tr></thead>
+            <tbody></tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+    async function loadData() {
+        const response = await fetch('/api/metricas');
+        const dados = await response.json();
+
+        const tbody = document.querySelector('#tabela tbody');
+        const labels = [];
+        const dataTempo = [];
+
+        dados.forEach(d => {
+            // Preenche Tabela
+            tbody.innerHTML += `
+                <tr>
+                    <td>${d.teste}</td>
+                    <td class="${d.status}">${d.status}</td>
+                    <td>${d.duracao}ms</td>
+                    <td>${d.data}</td>
+                </tr>`;
+
+            // Dados para o gráfico (apenas os últimos 10 para não poluir)
+            if(labels.length < 10) {
+                labels.push(d.teste.substring(0, 15) + "...");
+                dataTempo.push(d.duracao);
+            }
+        });
+
+        // Cria Gráfico
+        new Chart(document.getElementById('chartTempo'), {
+            type: 'bar',
+            data: {
+                labels: labels,
+                datasets: [{
+                    label: 'Tempo de Carregamento (ms)',
+                    data: dataTempo,
+                    backgroundColor: '#1428a0'
+                }]
+            }
+        });
+    }
+    loadData();
+</script>
+</body>
+</html>
